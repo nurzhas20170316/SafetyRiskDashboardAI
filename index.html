@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafetyRisk Dashboard AI</title>
+<meta name="claude:search" content="Өндірістік тәуекелдерді талдау және визуализациялау жүйесінің веб-сайты: кәсіпорын цехтарының тәуекел картасы, оқиғалар динамикасы, 5×5 тәуекел матрицасы және AI тәуекел болжау калькуляторы. Пайдаланушы цехты таңдап, сүзгілейді, матрица ұяшығын басады, жұмыс жағдайын енгізіп жарақат ықтималдығын есептейді. Қара-сары өнеркәсіптік қауіпсіздік стиліндегі HSE дашборд.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ашық, жарық, сабырлы, нақты — қауіпсіздік инженерінің құралы
+   IDEA: өндірістік қауіпсіздік белгісі мен цех жоспары — сары-қара ескерту таспасы
+   PICTURE: кәсіпорын жоспары, цехтар тәуекел деңгейімен боялған, басуға болады
+   COLOUR and TYPE: ақ / графит, қауіпсіздік сарысы #ffc400, тәуекел шкаласы; Barlow Condensed + Inter
+   LAYOUT: жоғарыда KPI + жоспар, сосын дашборд, матрица, AI болжам, әдістеме, автор */
+:root{color-scheme:light;--bg:#ffffff;--bg2:#fff8e1;--soft:#fffdf6;--ink:#1d2128;--mute:#5d636c;--line:#ece4c8;--y:#ffc400;--dk:#17181b;--g:#2e9e5b;--a:#e8b400;--o:#f07c00;--r:#d92d20}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0 0 12px}
+h2{font-size:clamp(32px,4vw,44px)}h3{font-size:22px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{color:var(--mute);max-width:66ch;margin:0 0 24px}.note{font-size:13px;color:var(--mute)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px;scroll-behavior:smooth}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.tape{height:6px;background:repeating-linear-gradient(-45deg,var(--y) 0 14px,var(--dk) 14px 28px)}
+header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);color:var(--ink)}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;max-width:1240px;margin:0 auto;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px "Barlow Condensed",sans-serif;color:var(--ink);text-decoration:none;margin-right:auto}
+.logo b{color:#d49a00}
+.links{display:flex;flex-wrap:wrap;gap:2px 18px}
+.links a{color:#3b4049;text-decoration:none;font-size:15px;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+.links a:hover{color:#b07d00}
+@media(max-width:700px){.links{width:100%;overflow-x:auto;flex-wrap:nowrap}.links a{flex:none}}
+</style>
+<header>
+  <div class="nav">
+    <a class="logo" href="#top"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 28 26H2z" fill="#ffc400" stroke="#17181b" stroke-width="2"/><rect x="13.6" y="10" width="2.8" height="9" fill="#17181b"/><rect x="13.6" y="21" width="2.8" height="2.8" fill="#17181b"/></svg>SafetyRisk <b>Dashboard AI</b></a>
+    <nav class="links" aria-label="Бөлімдер">
+      <a href="#dash">Дашборд</a><a href="#matrix">Тәуекел матрицасы</a><a href="#ai">AI болжам</a><a href="#method">Әдістеме</a><a href="#about">Жоба туралы</a>
+    </nav>
+  </div>
+  <div class="tape"></div>
+</header>
+
+<style>
+.hero{background:linear-gradient(180deg,#fff8e1,#ffffff)}
+.hgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:stretch}
+.hero h1{font-size:clamp(38px,5.4vw,60px);margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .v{font:700 clamp(30px,3.4vw,40px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.kpi .l{font-size:14px;color:var(--mute)}.kpi .c{font-size:13px;white-space:nowrap}
+.up{color:var(--r)}.down{color:var(--g)}
+.plan{background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px rgba(180,140,0,.12);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.plan svg{width:100%;height:auto;display:block}
+.plan .zone{cursor:pointer;transition:filter .2s}.plan .zone:hover,.plan .zone.sel{filter:brightness(1.15)}
+.plan .zone.sel rect:first-child{stroke:#1d2128;stroke-width:4}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media(max-width:860px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band hero" id="top">
+  <div class="wrap hgrid">
+    <div>
+      <h1>Өндірістік тәуекелді жарақатқа дейін көру</h1>
+      <p class="lead" style="margin:0">SafetyRisk Dashboard AI кәсіпорындағы оқиғалар мен қауіптер туралы деректерді жинап, тәуекелді цех бойынша бағалайды, матрицада көрсетеді және жасанды интеллект арқылы жарақат ықтималдығын болжайды.</p>
+      <div class="kpis" id="kpis"></div>
+      <p class="note" style="margin-top:10px">Демонстрациялық деректер, 2026 жыл, қаңтар–қараша.</p>
+    </div>
+    <div class="plan">
+      <svg id="plan" viewBox="0 0 600 380" role="img" aria-label="Кәсіпорын жоспары: цехтар тәуекел деңгейімен"></svg>
+      <div class="legend"><span><i style="background:var(--g)"></i>Төмен</span><span><i style="background:var(--a)"></i>Орташа</span><span><i style="background:var(--o)"></i>Жоғары</span><span><i style="background:var(--r)"></i>Өте жоғары</span><span style="margin-left:auto">Цехты басып, дашбордты сүзгілеңіз</span></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+select,input[type=search]{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.chip{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--y);color:#1d2128;border-color:#e0a800;font-weight:600}
+.dgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px}
+@media(max-width:860px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+.hrow{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;margin:9px 0;font-size:15px}
+.hrow .t{height:16px;background:var(--bg2);border-radius:4px;overflow:hidden}.hrow .t span{display:block;height:100%;background:var(--o);border-radius:4px;transition:width .4s}
+.hrow b{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--mute);font-size:14px}
+td.n{white-space:nowrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
+.tblwrap{max-height:420px;overflow:auto;margin-top:10px}
+</style>
+<section class="band" id="dash">
+  <div class="wrap">
+    <h2 id="dashTitle">Оқиғалар дашборды</h2>
+    <p class="lead">Жарақаттар, апатқа жақын жағдайлар және бұзушылықтар цех, ай және қауіп түрі бойынша.</p>
+    <div class="bar">
+      <label for="zsel" class="note">Цех</label><select id="zsel"></select>
+      <span role="group" aria-label="Оқиға түрі" id="kinds"></span>
+    </div>
+    <div class="dgrid">
+      <div class="card"><h3>Айлық динамика</h3><div class="fig" style="min-height:300px"><svg id="trend" aria-label="Айлық оқиғалар саны"></svg></div></div>
+      <div class="card"><h3>Қауіп түрлері бойынша</h3><div id="types"></div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="bar" style="margin:0"><h3 style="margin:0;margin-right:auto">Оқиғалар тізілімі</h3><input type="search" id="q" placeholder="Іздеу: цех, қауіп, сипаттама" aria-label="Іздеу"></div>
+      <div class="tblwrap"><table class="stack"><thead><tr><th>Күні</th><th>Цех</th><th>Түрі</th><th>Қауіп</th><th>Ауырлығы</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <p class="note" id="cnt"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.matrix-sec{background:var(--soft)}
+.mgrid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:22px;align-items:start}
+@media(max-width:860px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.mx{display:grid;grid-template-columns:2.2em repeat(5,minmax(0,1fr));gap:5px}
+.mx .ax{font-size:13px;color:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center}
+.cell{aspect-ratio:1/0.78;border:0;border-radius:6px;color:#fff;font:700 clamp(18px,2.4vw,26px) "Barlow Condensed",sans-serif;cursor:pointer;position:relative;min-height:44px}
+.cell small{position:absolute;top:4px;left:6px;font:500 11px Inter,sans-serif;opacity:.85}
+.cell[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.cell.empty{opacity:.45}
+.risk{list-style:none;padding:0;margin:0}
+.risk li{padding:12px 0;border-bottom:1px solid var(--line)}
+.risk .m{font-size:14px;color:var(--mute)}
+</style>
+<section class="band matrix-sec" id="matrix">
+  <div class="wrap">
+    <h2>Тәуекел матрицасы 5 × 5</h2>
+    <p class="lead">Тәуекел = ықтималдық × ауырлық. Ұяшықты басып, сол деңгейдегі қауіптер мен бақылау шараларын көріңіз. Ұяшықтағы сан — тіркелген қауіптер саны.</p>
+    <div class="mgrid">
+      <div class="card">
+        <div class="mx" id="mx"></div>
+        <p class="note" style="text-align:center;margin:8px 0 0">Ауырлығы → (1 — болмашы, 5 — апатты)</p>
+      </div>
+      <div class="card"><h3 id="rtitle">Қауіптер тізілімі</h3><ul class="risk" id="rlist"></ul></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.agrid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:22px;align-items:start}
+@media(max-width:860px){.agrid{grid-template-columns:minmax(0,1fr)}}
+.fld{margin-bottom:16px}.fld label{display:flex;justify-content:space-between;font-weight:500;font-size:15px;margin-bottom:4px}
+.fld output{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+input[type=range]{width:100%;accent-color:#e0a800;height:44px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.res{background:#fff8e1;border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:22px}
+.gauge{width:100%;max-width:340px;display:block;margin:0 auto}
+.big{font:800 clamp(52px,8vw,76px)/1 "Barlow Condensed",sans-serif;text-align:center}
+.lvl{text-align:center;font-weight:600;margin:4px 0 16px}
+.res .hrow .t{background:#f1e6bf}.res .hrow{grid-template-columns:10em minmax(0,1fr) 3em}
+.recs{margin:12px 0 0;padding-left:20px}.recs li{margin:6px 0}
+</style>
+<section class="band" id="ai">
+  <div class="wrap">
+    <h2>AI тәуекел болжамы</h2>
+    <p class="lead">Логистикалық регрессия моделі жұмыс жағдайына қарай келесі 30 күнде жарақат алу ықтималдығын бағалайды және ең көп әсер ететін факторларды көрсетеді.</p>
+    <div class="agrid">
+      <form class="card" id="aiform" onsubmit="return false">
+        <div class="fld"><label for="az">Цех</label><select id="az" style="width:100%"></select></div>
+        <div class="fld"><label>Ауысым</label><div class="seg" id="shift"><button type="button" class="chip" aria-pressed="true" data-v="0">Күндізгі</button><button type="button" class="chip" aria-pressed="false" data-v="1">Түнгі</button></div></div>
+        <div class="fld"><label for="exp">Жұмыс өтілі <output id="oexp"></output></label><input type="range" id="exp" min="0" max="30" value="4"></div>
+        <div class="fld"><label for="age">Жабдықтың жасы <output id="oage"></output></label><input type="range" id="age" min="0" max="40" value="14"></div>
+        <div class="fld"><label for="ppe">ЖҚҚ (жеке қорғаныс құралы) сақтау <output id="oppe"></output></label><input type="range" id="ppe" min="0" max="100" value="80"></div>
+        <div class="fld"><label for="ot">Аптадағы үстеме жұмыс <output id="oot"></output></label><input type="range" id="ot" min="0" max="20" value="6"></div>
+        <div class="fld"><label for="tmp">Цехтағы температура <output id="otmp"></output></label><input type="range" id="tmp" min="-30" max="45" value="28"></div>
+        <div class="fld" style="margin:0"><label for="trn">Соңғы нұсқамадан өткен уақыт <output id="otrn"></output></label><input type="range" id="trn" min="0" max="24" value="5"></div>
+      </form>
+      <div class="res" aria-live="polite">
+        <svg class="gauge" viewBox="0 0 300 160" id="gauge" aria-hidden="true"></svg>
+        <div class="big" id="prob"></div>
+        <div class="lvl" id="plvl"></div>
+        <h3>Факторлардың үлесі</h3>
+        <div id="contrib"></div>
+        <h3 style="margin-top:18px">Ұсыныстар</h3>
+        <ul class="recs" id="recs"></ul>
+      </div>
+    </div>
+    <p class="note">Модель коэффициенттері демонстрациялық; нақты кәсіпорында тарихи оқиғалар деректерімен қайта оқытылады.</p>
+  </div>
+</section>
+
+<style>
+.method{background:var(--bg2)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;counter-reset:s}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{border-top:6px solid var(--y);background:#fff;box-shadow:0 4px 16px rgba(180,140,0,.1);border-radius:0 0 10px 10px;padding:16px}
+.step h3{font-size:21px}.step p{margin:0;font-size:15px;color:var(--mute)}
+.tech{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.tech span{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 12px;font-size:14px}
+</style>
+<section class="band method" id="method">
+  <div class="wrap">
+    <h2>Жүйе қалай жұмыс істейді</h2>
+    <p class="lead">Деректер көзінен басшыға арналған шешімге дейінгі бес кезең.</p>
+    <div class="steps">
+      <div class="step"><h3>Деректер жинау</h3><p>Оқиғалар журналы, наряд-рұқсаттар, датчиктер (газ, шу, температура), медициналық тексеру және нұсқама нәтижелері.</p></div>
+      <div class="step"><h3>Өңдеу</h3><p>Деректерді тазалау, қауіп түрлеріне жіктеу, цех пен ауысым бойынша біріктіру, жетіспейтін мәндерді толтыру.</p></div>
+      <div class="step"><h3>Тәуекелді бағалау</h3><p>Ықтималдық пен ауырлықты 5 балдық шкаламен бағалау, 5×5 матрица бойынша деңгей беру.</p></div>
+      <div class="step"><h3>AI модель</h3><p>Логистикалық регрессия және кездейсоқ орман жарақат ықтималдығын болжап, әр фактордың үлесін түсіндіреді.</p></div>
+      <div class="step"><h3>Визуализация және шешім</h3><p>Дашборд, цех картасы мен ескертулер жауапты тұлғаларға нақты шараларды ұсынады.</p></div>
+    </div>
+    <div class="tech"><span>Python · pandas</span><span>scikit-learn</span><span>SQL дерекқоры</span><span>HTML · CSS · JavaScript</span><span>SVG визуализация</span><span>ISO 45001</span><span>ҚР Еңбек кодексі</span></div>
+  </div>
+</section>
+
+<style>
+.about .ag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:760px){.about .ag{grid-template-columns:minmax(0,1fr)}}
+.about ul{padding-left:20px;margin:0}.about li{margin:6px 0}
+details{margin-top:22px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:150px;font:14px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:var(--y);color:#17181b;font-weight:600;cursor:pointer;margin-top:8px}
+footer{background:#fff8e1;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;padding:22px max(5vw,16px)}
+footer b{color:var(--ink)}
+</style>
+<section class="band about" id="about">
+  <div class="wrap">
+    <h2>Жоба туралы</h2>
+    <div class="ag">
+      <div class="card">
+        <h3>Мақсаты</h3>
+        <p style="margin-top:0">Өндірістегі жазатайым оқиғаларды азайту үшін тәуекелдерді деректерге сүйеніп ерте анықтайтын, түсінікті визуалды жүйе құру.</p>
+        <h3>Міндеттері</h3>
+        <ul><li>Оқиғалар мен қауіптер туралы деректерді бір жерге жинау</li><li>Тәуекелді цех және қауіп түрі бойынша бағалау</li><li>Жарақат ықтималдығын машиналық оқыту арқылы болжау</li><li>Нәтижені дашборд, карта және матрица түрінде көрсету</li></ul>
+      </div>
+      <div class="card">
+        <h3>Күтілетін нәтиже</h3>
+        <ul><li>Қауіпті цехтар мен ауысымдарды бірден көру</li><li>Алдын алу шараларын тәуекел деңгейіне қарай басымдау</li><li>Еңбек қауіпсіздігі қызметінің есептерін автоматтандыру</li><li>Басшылыққа шешім қабылдауға нақты дәлел беру</li></ul>
+        <p style="margin-bottom:0"><b>Автор:</b> Курмашева Ранида</p>
+      </div>
+    </div>
+    <details class="card">
+      <summary>Өз деректеріңізді жүктеу (CSV)</summary>
+      <p class="note">Пішімі: күні,цех,түрі,қауіп,ауырлығы — мысалы <code>2026-05-14,Балқыту цехы,Жарақат,Өрт/жарылыс,4</code>. Түрі: Жарақат, Апатқа жақын, Бұзушылық. Ауырлығы 1–5. Цех атауы жоспардағы цехтармен бірдей болуы керек.</p>
+      <textarea id="csv" aria-label="CSV деректері"></textarea>
+      <button class="btn" type="button" id="load">Деректерді қолдану</button> <span class="note" id="lmsg"></span>
+    </details>
+  </div>
+</section>
+
+<footer><div class="tape"></div><div class="wrap"><span><b>SafetyRisk Dashboard AI</b> — өндірістік тәуекелдерді талдау және визуализациялау жүйесі</span><span>Автор: Курмашева Ранида · 2026</span></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ZONES=[
+ {n:'Балқыту цехы',x:20,y:20,w:230,h:150,f:1.6},
+ {n:'Механикалық цех',x:265,y:20,w:180,h:150,f:1.2},
+ {n:'Химиялық зертхана',x:460,y:20,w:120,h:150,f:1.4},
+ {n:'Энергоблок',x:20,y:185,w:150,h:175,f:1.3},
+ {n:'Қойма',x:185,y:185,w:200,h:175,f:0.8},
+ {n:'Тиеу алаңы',x:400,y:185,w:180,h:175,f:1.0}];
+const HZ=['Құлау','Механикалық жарақат','Электр тогы','Өрт/жарылыс','Химиялық әсер','Шу/діріл'];
+const HZW={'Балқыту цехы':[2,2,1,4,1,2],'Механикалық цех':[2,5,2,1,0,3],'Химиялық зертхана':[1,1,1,2,5,0],'Энергоблок':[1,1,5,2,0,2],'Қойма':[4,3,0,1,0,0],'Тиеу алаңы':[4,4,1,1,0,1]};
+const KIND=['Жарақат','Апатқа жақын','Бұзушылық'];
+const MON=['Қаң','Ақп','Нау','Сәу','Мам','Мау','Шіл','Там','Қыр','Қаз','Қар'];
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pickW=w=>{let t=w.reduce((a,b)=>a+b,0),r=rnd()*t;for(let i=0;i<w.length;i++){if((r-=w[i])<0)return i}return w.length-1};
+let INC=[];
+for(let m=0;m<11;m++)for(const z of ZONES){const k=Math.round(z.f*(3+rnd()*4)+(m>=5&&m<=7&&z.n==='Балқыту цехы'?3:0)-(m>8?1:0));
+ for(let i=0;i<k;i++){const kind=pickW([1,3,4]);INC.push({d:`2026-${String(m+1).padStart(2,'0')}-${String(1+Math.floor(rnd()*28)).padStart(2,'0')}`,z:z.n,k:KIND[kind],h:HZ[pickW(HZW[z.n])],s:kind===0?2+pickW([3,3,2,1]):1+pickW([4,3,2,1])})}}
+const RISKS=[
+ ['Балқытылған металдың шашырауы','Балқыту цехы',3,5,'Қорғаныс экрандары, отқа төзімді киім, қашықтан басқару'],
+ ['Пештегі газдың жарылуы','Балқыту цехы',2,5,'Газ анализаторлары, автоматты өшіру, наряд-рұқсат'],
+ ['Жылулық күйзеліс','Балқыту цехы',4,3,'Ауыз су, демалыс кестесі, желдету'],
+ ['Станоктың айналатын бөлігіне ілігу','Механикалық цех',3,4,'Қоршаулар, тежеу түймесі, кең киімге тыйым'],
+ ['Жоңқаның көзге тиюі','Механикалық цех',4,2,'Қорғаныс көзілдірігі, экрандар'],
+ ['Шу деңгейі 85 дБ-ден жоғары','Механикалық цех',5,2,'Құлаққап, шу көздерін оқшаулау'],
+ ['Қышқылмен күйік','Химиялық зертхана',3,4,'Тартпа шкаф, бет қалқаны, көз жуу станциясы'],
+ ['Улы бу шығуы','Химиялық зертхана',2,5,'Газ датчиктері, респиратор, эвакуация жоспары'],
+ ['Электр тогының соғуы','Энергоблок',2,5,'Блоктау/таңбалау (LOTO), диэлектрлік құралдар'],
+ ['Трансформатордың өртенуі','Энергоблок',1,5,'Термобейнелеу, өрт сөндіру жүйесі'],
+ ['Сөрелерден жүк құлауы','Қойма',3,3,'Жүктеме белгілері, сөрелерді бекіту'],
+ ['Тиегішпен соқтығысу','Қойма',3,4,'Жаяу жүргінші жолдары, айналар, жылдамдық шегі'],
+ ['Тайып құлау','Қойма',4,2,'Еденді тазалау, сырғымайтын аяқ киім'],
+ ['Биіктен құлау','Тиеу алаңы',2,5,'Қорғаныс белдігі, қоршаулар'],
+ ['Жүк көтергіш астында қалу','Тиеу алаңы',2,5,'Қауіпті аймақты қоршау, сигналшы'],
+ ['Мұзда тайып құлау','Тиеу алаңы',4,3,'Құм себу, жылыту, ескерту белгілері']
+].map(r=>({n:r[0],z:r[1],L:r[2],S:r[3],m:r[4]}));
+const lvl=v=>v>=15?['Өте жоғары','var(--r)','#d92d20']:v>=10?['Жоғары','var(--o)','#f07c00']:v>=5?['Орташа','var(--a)','#e8b400']:['Төмен','var(--g)','#2e9e5b'];
+let zone='all',kinds=new Set(KIND),q='';
+
+function zoneScore(n){const a=INC.filter(i=>i.z===n);const sev=a.reduce((s,i)=>s+(i.k==='Жарақат'?i.s*2:i.s*0.5),0)/11;const rr=Math.max(0,...RISKS.filter(r=>r.z===n).map(r=>r.L*r.S));return Math.min(25,Math.round(sev*0.9+rr*0.55))}
+function drawPlan(){
+ const s=$('plan');
+ s.innerHTML=`<rect x="0" y="0" width="600" height="380" rx="8" fill="#f6f3e8"/><g stroke="#e6dfc6" stroke-width="1">${Array.from({length:12},(_,i)=>`<line x1="${i*50}" y1="0" x2="${i*50}" y2="380"/>`).join('')}</g>`+ZONES.map(z=>{const v=zoneScore(z.n),[t,,c]=lvl(v);
+  return `<g class="zone${zone===z.n?' sel':''}" data-z="${esc(z.n)}" tabindex="0" role="button" aria-label="${esc(z.n)}: ${t}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="6" fill="${c}" opacity=".92"/><rect x="${z.x+8}" y="${z.y+z.h-34}" width="${z.w-16}" height="26" rx="4" fill="#000" opacity=".28"/><text x="${z.x+14}" y="${z.y+z.h-16}" fill="#fff" font-family="Inter" font-size="${z.w<140?12:14}" font-weight="600">${esc(z.n)}</text><text x="${z.x+14}" y="${z.y+44}" fill="#fff" font-family="Barlow Condensed" font-size="38" font-weight="800">${v}</text><text x="${z.x+14}" y="${z.y+64}" fill="#fff" font-family="Inter" font-size="12" opacity=".9">${t}</text></g>`}).join('');
+ s.querySelectorAll('.zone').forEach(g=>{const go=()=>{setZone(zone===g.dataset.z?'all':g.dataset.z);document.getElementById('dash').scrollIntoView()};g.addEventListener('click',go);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
+}
+function setZone(z){zone=z;$('zsel').value=z;$('dashTitle').textContent=z==='all'?'Оқиғалар дашборды':'Оқиғалар дашборды: '+z;render()}
+function filt(){return INC.filter(i=>(zone==='all'||i.z===zone)&&kinds.has(i.k))}
+function drawKpis(){
+ const a=INC.filter(i=>zone==='all'||i.z===zone);const by=m=>a.filter(i=>+i.d.slice(5,7)===m);
+ const inj=a.filter(i=>i.k==='Жарақат').length,near=a.filter(i=>i.k==='Апатқа жақын').length;
+ const cur=by(11).length,prev=by(10).length,d=cur-prev;
+ const hours=(zone==='all'?1450:240)*1000;const ltifr=(inj/hours*1e6).toFixed(1);
+ const crit=RISKS.filter(r=>(zone==='all'||r.z===zone)&&r.L*r.S>=15).length;
+ $('kpis').innerHTML=[
+  [a.length,'Барлық оқиға, 11 ай',`Қарашада ${cur}, ${d>0?'▲ +'+d:'▼ '+d} айға`,d>0?'up':'down'],
+  [inj,'Жарақаттар',`Апатқа жақын: ${near}`,''],
+  [ltifr,'LTIFR (1 млн адам-сағ.)','Жарақат жиілігі коэффициенті',''],
+  [crit,'Өте жоғары тәуекелдер','Шұғыл шара қажет','up']
+ ].map(k=>`<div class="kpi"><div class="v">${k[0]}</div><div class="l">${k[1]}</div><div class="c ${k[3]}">${k[2]}</div></div>`).join('');
+}
+const trend=$('trend');
+function drawTrend(){
+ const W=trend.clientWidth,H=trend.clientHeight;if(!W)return;const a=filt();
+ const ser=KIND.filter(k=>kinds.has(k)).map(k=>({k,v:MON.map((_,m)=>a.filter(i=>i.k===k&&+i.d.slice(5,7)===m+1).length)}));
+ const tot=MON.map((_,m)=>ser.reduce((s,x)=>s+x.v[m],0));const mx=Math.max(4,...tot);
+ const pl=34,pr=10,pt=12,pb=28,iw=W-pl-pr,ih=H-pt-pb,bw=iw/MON.length;const col={'Жарақат':'#d92d20','Апатқа жақын':'#f07c00','Бұзушылық':'#e8b400'};
+ const step=Math.ceil(mx/4);let g='';
+ for(let v=0;v<=mx;v+=step){const y=pt+ih-v/mx*ih;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".12"/><text x="${pl-6}" y="${y+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${v}</text>`}
+ MON.forEach((m,i)=>{let y=pt+ih;ser.forEach(s=>{const h=s.v[i]/mx*ih;y-=h;g+=`<rect x="${pl+i*bw+bw*.18}" y="${y}" width="${bw*.64}" height="${h}" fill="${col[s.k]}"><title>${m}: ${s.k} — ${s.v[i]}</title></rect>`});
+  if(W>520||i%2===0)g+=`<text x="${pl+i*bw+bw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${m}</text>`;
+  if(W>520&&tot[i])g+=`<text x="${pl+i*bw+bw/2}" y="${y-4}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${tot[i]}</text>`});
+ trend.innerHTML=g;
+}
+const ro=new ResizeObserver(drawTrend);ro.observe(trend);
+function drawTypes(){const a=filt();const c=HZ.map(h=>[h,a.filter(i=>i.h===h).length]).sort((x,y)=>y[1]-x[1]);const m=Math.max(1,...c.map(x=>x[1]));
+ $('types').innerHTML=c.map(([h,v])=>`<div class="hrow"><span>${esc(h)}</span><div class="t"><span style="width:${v/m*100}%"></span></div><b>${v}</b></div>`).join('')}
+function drawTable(){const qq=q.toLowerCase();const a=filt().filter(i=>!qq||[i.z,i.k,i.h,i.d].join(' ').toLowerCase().includes(qq)).sort((x,y)=>y.d.localeCompare(x.d));
+ const kc={'Жарақат':'#d92d20','Апатқа жақын':'#f07c00','Бұзушылық':'#8a6d00'};
+ $('tb').innerHTML=a.slice(0,80).map(i=>`<tr><td class="n">${esc(i.d)}</td><td>${esc(i.z)}</td><td><span class="pill" style="background:${kc[i.k]||'#555'}">${esc(i.k)}</span></td><td>${esc(i.h)}</td><td class="n">${'●'.repeat(i.s)}<span style="opacity:.25">${'●'.repeat(5-i.s)}</span></td></tr>`).join('')||`<tr><td colspan="5">Сүзгіге сай оқиға табылмады.</td></tr>`;
+ $('cnt').textContent=`Көрсетілді: ${Math.min(80,a.length)} / ${a.length}`}
+let cellSel=null;
+function drawMatrix(){const rs=RISKS.filter(r=>zone==='all'||r.z===zone);let h='';
+ for(let L=5;L>=1;L--){h+=`<div class="ax">${L}</div>`;for(let S=1;S<=5;S++){const n=rs.filter(r=>r.L===L&&r.S===S).length,[t,c]=lvl(L*S),key=L+'-'+S;
+  h+=`<button class="cell${n?'':' empty'}" style="background:${c}" data-k="${key}" aria-pressed="${cellSel===key}" aria-label="Ықтималдық ${L}, ауырлық ${S}: ${t}, ${n} қауіп"><small>${L*S}</small>${n||''}</button>`}}
+ h+=`<div></div>`+[1,2,3,4,5].map(i=>`<div class="ax">${i}</div>`).join('');
+ $('mx').innerHTML=`<div class="ax" style="grid-column:1/-1;justify-content:flex-start">↑ Ықтималдығы</div>`+h;
+ $('mx').querySelectorAll('.cell').forEach(b=>b.onclick=()=>{cellSel=cellSel===b.dataset.k?null:b.dataset.k;drawMatrix()});
+ let list=rs;if(cellSel){const[L,S]=cellSel.split('-').map(Number);list=rs.filter(r=>r.L===L&&r.S===S)}
+ list=[...list].sort((a,b)=>b.L*b.S-a.L*a.S);
+ $('rtitle').textContent=cellSel?`Ұяшық ${cellSel.replace('-',' × ')}: ${list.length} қауіп`:`Қауіптер тізілімі (${list.length})`;
+ $('rlist').innerHTML=list.map(r=>{const v=r.L*r.S,[t,c]=lvl(v);return `<li><span class="pill" style="background:${c}">${v} · ${t}</span> <b>${esc(r.n)}</b><div class="m">${esc(r.z)} · Ы ${r.L} × А ${r.S}</div><div class="m">Шара: ${esc(r.m)}</div></li>`}).join('')||'<li class="m">Бұл ұяшықта қауіп тіркелмеген.</li>'}
+function render(){drawPlan();drawKpis();drawTrend();drawTypes();drawTable();drawMatrix()}
+
+$('zsel').innerHTML=`<option value="all">Барлық цехтар</option>`+ZONES.map(z=>`<option>${esc(z.n)}</option>`).join('');
+$('zsel').onchange=e=>setZone(e.target.value);
+$('kinds').innerHTML=KIND.map(k=>`<button type="button" class="chip" aria-pressed="true" data-k="${k}">${k}</button>`).join(' ');
+$('kinds').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(kinds.has(k)&&kinds.size>1)kinds.delete(k);else kinds.add(k);b.setAttribute('aria-pressed',kinds.has(k));render()});
+$('q').oninput=e=>{q=e.target.value;drawTable()};
+
+/* AI model */
+$('az').innerHTML=ZONES.map(z=>`<option>${esc(z.n)}</option>`).join('');
+let shift=0;
+$('shift').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{shift=+b.dataset.v;$('shift').querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));predict()});
+const U={exp:v=>v+' жыл',age:v=>v+' жыл',ppe:v=>v+' %',ot:v=>v+' сағ',tmp:v=>v+' °C',trn:v=>v+' ай'};
+function predict(){
+ const v={};for(const k in U){v[k]=+$(k).value;$('o'+k).textContent=U[k](v[k])}
+ const z=ZONES.find(x=>x.n===$('az').value);
+ const f=[
+  ['Цехтың қауіптілігі',(z.f-1)*1.6],
+  ['Жұмыс өтілі аз',v.exp<3?(3-v.exp)*0.35:-Math.min(v.exp-3,10)*0.04],
+  ['Жабдық тозуы',Math.max(0,v.age-10)*0.045],
+  ['ЖҚҚ сақтамау',(100-v.ppe)*0.028],
+  ['Үстеме жұмыс, шаршау',v.ot*0.07],
+  ['Температура',v.tmp>30?(v.tmp-30)*0.06:v.tmp<-10?(-10-v.tmp)*0.05:0],
+  ['Түнгі ауысым',shift*0.45],
+  ['Нұсқама ескірген',Math.max(0,v.trn-6)*0.06]];
+ const x=-3.1+f.reduce((s,a)=>s+a[1],0),p=1/(1+Math.exp(-x)),pc=Math.round(p*1000)/10;
+ const [t,,c]=lvl(p>=.35?20:p>=.18?12:p>=.08?6:2);
+ $('prob').textContent=pc.toFixed(1)+' %';$('prob').style.color=c;$('plvl').textContent='Тәуекел деңгейі: '+t;
+ const a=Math.PI*Math.min(1,p/0.5);const ex=150-120*Math.cos(a),ey=150-120*Math.sin(a);
+ $('gauge').innerHTML=[['#2e9e5b',0,.16],['#e8b400',.16,.36],['#f07c00',.36,.7],['#d92d20',.7,1]].map(([col,s,e])=>{const a1=Math.PI*s,a2=Math.PI*e;return `<path d="M${150-120*Math.cos(a1)} ${150-120*Math.sin(a1)} A120 120 0 0 1 ${150-120*Math.cos(a2)} ${150-120*Math.sin(a2)}" stroke="${col}" stroke-width="22" fill="none"/>`}).join('')+`<line x1="150" y1="150" x2="${ex}" y2="${ey}" stroke="#1d2128" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="150" r="10" fill="#ffc400"/>`;
+ const pos=f.filter(a=>a[1]>0.01).sort((a,b)=>b[1]-a[1]);const m=Math.max(.1,...pos.map(a=>a[1]));
+ $('contrib').innerHTML=pos.slice(0,5).map(([n,w])=>`<div class="hrow"><span>${n}</span><div class="t"><span style="width:${w/m*100}%;background:#ffc400"></span></div><b>+${w.toFixed(2)}</b></div>`).join('')||'<p class="note" style="color:var(--mute)">Қосымша қауіп факторлары жоқ.</p>';
+ const R={'Цехтың қауіптілігі':'Цехтағы өте жоғары тәуекелдер бойынша бақылау шараларын тексеріңіз (матрицаны қараңыз).','Жұмыс өтілі аз':'Жаңа қызметкерге тәлімгер бекітіп, жұмыс орнында қосымша нұсқама өткізіңіз.','Жабдық тозуы':'Жабдыққа жоспардан тыс техникалық тексеру жүргізіп, ескірген бөлшектерді ауыстырыңыз.','ЖҚҚ сақтамау':'ЖҚҚ қолдануды ауысым басында бақылаңыз, бұзушылықтарды тіркеңіз.','Үстеме жұмыс, шаршау':'Үстеме сағаттарды шектеп, демалыс үзілістерін енгізіңіз.','Температура':'Микроклиматты қалыпқа келтіріңіз: желдету/жылыту, ауыз су, жұмыс-демалыс кестесі.','Түнгі ауысым':'Түнгі ауысымда жарықтандыруды және шебердің бақылауын күшейтіңіз.','Нұсқама ескірген':'Қайталама нұсқама мен білім тексеруін жоспарлаңыз.'};
+ $('recs').innerHTML=pos.slice(0,3).map(([n])=>`<li>${R[n]}</li>`).join('')||'<li>Ағымдағы бақылау шараларын сақтаңыз.</li>';
+}
+$('aiform').addEventListener('input',predict);$('az').onchange=predict;
+
+$('csv').value=INC.slice(0,5).map(i=>[i.d,i.z,i.k,i.h,i.s].join(',')).join('\n');
+$('load').onclick=()=>{const rows=$('csv').value.trim().split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(r=>r.length>=5&&/^\d{4}-\d{2}-\d{2}$/.test(r[0])&&ZONES.some(z=>z.n===r[1])&&+r[4]>=1&&+r[4]<=5).map(r=>({d:r[0],z:r[1],k:KIND.includes(r[2])?r[2]:'Бұзушылық',h:HZ.includes(r[3])?r[3]:r[3],s:+r[4]}));
+ if(!rows.length){$('lmsg').textContent='Жарамды жол табылмады. Пішімді тексеріңіз.';return}
+ rows.forEach(r=>{if(!HZ.includes(r.h))HZ.push(r.h)});INC=rows;$('lmsg').textContent=`${rows.length} жол жүктелді.`;render()};
+
+render();predict();
+}
+</script>
+</body>
+</html>
